@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Taskuri</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Tabla de taskuri: 4 coloane după gravitate (Critic, Mare, Mediu, Mic). Gravitatea o pune Claude; tu tragi cardul în altă coloană dacă nu e bine.
+   Roșul e doar pentru Critic și întârziat; chihlimbarul doar pentru „De confirmat”. */
+:root{
+  color-scheme:light;
+  --bg:#F3F4F6; --panel:#FFFFFF; --col:#E9EBEF; --ink:#15171C; --ink-2:#4A4F5A; --mut:#7D838E; --line:#E1E4E9; --hover:#F6F7F9;
+  --blue:#2563EB; --blue-soft:#E7EEFD;
+  --critic:#E5484D; --critic-soft:#FDECEC;
+  --mare:#E8650F; --mare-soft:#FEF0E6;
+  --mediu:#2563EB; --mediu-soft:#E9EFFD;
+  --mic:#8A909B; --mic-soft:#EEF0F3;
+  --amber:#B45309; --amber-soft:#FEF3E2; --amber-line:#F6D9A8;
+  --shadow:0 1px 2px rgb(16 18 23 / .06),0 0 0 1px rgb(16 18 23 / .05);
+  --shadow-up:0 10px 30px -10px rgb(16 18 23 / .25),0 0 0 1px rgb(16 18 23 / .06);
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --bg:#0E1013; --panel:#181B20; --col:#13161A; --ink:#ECEEF1; --ink-2:#B4B9C2; --mut:#7C828D; --line:#262A31; --hover:#1E2228;
+  --blue:#4D8BFF; --blue-soft:#17264A;
+  --critic:#FF6369; --critic-soft:#3A1A1C; --mare:#FF8A3D; --mare-soft:#3A2414; --mediu:#4D8BFF; --mediu-soft:#162544; --mic:#8B919C; --mic-soft:#22262C;
+  --amber:#F5A524; --amber-soft:#33250E; --amber-line:#5A4316;
+  --shadow:0 0 0 1px var(--line); --shadow-up:0 12px 30px -10px rgb(0 0 0 / .6),0 0 0 1px var(--line);
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0E1013; --panel:#181B20; --col:#13161A; --ink:#ECEEF1; --ink-2:#B4B9C2; --mut:#7C828D; --line:#262A31; --hover:#1E2228;
+  --blue:#4D8BFF; --blue-soft:#17264A;
+  --critic:#FF6369; --critic-soft:#3A1A1C; --mare:#FF8A3D; --mare-soft:#3A2414; --mediu:#4D8BFF; --mediu-soft:#162544; --mic:#8B919C; --mic-soft:#22262C;
+  --amber:#F5A524; --amber-soft:#33250E; --amber-line:#5A4316;
+  --shadow:0 0 0 1px var(--line); --shadow-up:0 12px 30px -10px rgb(0 0 0 / .6),0 0 0 1px var(--line);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14.5px/1.45 "Geist",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.mono{font-family:"Geist Mono",ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
+.g-critic{--g:var(--critic);--gs:var(--critic-soft)}
+.g-mare{--g:var(--mare);--gs:var(--mare-soft)}
+.g-mediu{--g:var(--mediu);--gs:var(--mediu-soft)}
+.g-mic{--g:var(--mic);--gs:var(--mic-soft)}
+
+.page{max-width:1380px;margin:0 auto;padding:28px max(24px,env(safe-area-inset-right,0px)) 96px max(24px,env(safe-area-inset-left,0px))}
+
+/* antet */
+.top{display:flex;align-items:center;gap:16px 24px;flex-wrap:wrap;margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+.brand img{width:28px;height:28px}
+h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.02em;font-weight:700}
+.date{color:var(--mut);font-size:13px;margin-top:2px}
+.seg{display:inline-flex;background:var(--col);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:8px;padding:6px 14px;font-size:13px;font-weight:500;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+.seg .n{color:var(--mut);font-size:12px}
+
+/* adăugare rapidă */
+.add{display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:12px;box-shadow:var(--shadow);padding:6px 6px 6px 16px;transition:box-shadow .15s}
+.add:focus-within{box-shadow:0 0 0 1px var(--blue),0 0 0 4px var(--blue-soft)}
+.add input{flex:1;min-width:0;border:0;background:transparent;outline:none;padding:9px 0;font-size:15px}
+.add input::placeholder{color:var(--mut)}
+.gpick{display:flex;gap:2px;background:var(--col);border-radius:9px;padding:3px;flex:none}
+.gpick button{border:0;background:transparent;border-radius:7px;padding:5px 10px;font-size:12.5px;font-weight:500;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+.gpick button[aria-pressed=true]{background:var(--panel);color:var(--g);box-shadow:var(--shadow)}
+.gpick .dot{width:7px;height:7px;border-radius:50%;background:var(--g)}
+.hint{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 4px 0;font-size:12px;color:var(--mut);min-height:28px}
+.hint b{font-weight:500;color:var(--ink-2)}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:1px 9px;background:var(--panel);box-shadow:var(--shadow);color:var(--ink-2)}
+
+/* filtre pe proiect */
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 18px}
+.filters button{border:0;background:transparent;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:500;color:var(--ink-2);display:flex;align-items:center;gap:7px;box-shadow:inset 0 0 0 1px var(--line)}
+.filters button:hover{background:var(--panel)}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:none}
+.filters .n{opacity:.6;font-size:12px}
+.pdot{width:8px;height:8px;border-radius:50%;flex:none}
+
+/* de confirmat */
+.confirm{background:var(--amber-soft);border:1px solid var(--amber-line);border-radius:14px;padding:14px;margin-bottom:18px}
+.confirm h2{margin:0 0 10px;padding:0 2px;font-size:13px;font-weight:600;color:var(--amber);display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.confirm h2 span{font-weight:400;color:var(--ink-2)}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.ccard{background:var(--panel);border-radius:10px;box-shadow:var(--shadow);padding:12px 14px;display:grid;gap:10px}
+.ccard .t{overflow-wrap:anywhere}
+.ccard .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600}
+.btn.ok{background:var(--ink);color:var(--bg)}
+.btn.ok:hover{opacity:.88}
+.btn.no{background:transparent;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.no:hover{background:var(--hover)}
+
+/* tabla */
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
+.col{background:var(--col);border-radius:14px;padding:10px;min-height:180px;transition:background-color .15s,box-shadow .15s}
+.col.over{background:var(--gs);box-shadow:inset 0 0 0 2px var(--g)}
+.chead{display:flex;align-items:center;gap:10px;padding:4px 6px 12px}
+.chead h2{margin:0;font-size:13px;font-weight:650;letter-spacing:.02em;text-transform:uppercase;color:var(--g)}
+.chead .n{color:var(--mut);font-size:12px}
+.chead p{margin:0 0 0 auto;font-size:11.5px;color:var(--mut);text-align:right}
+.meter{display:inline-flex;gap:2px;align-items:flex-end;height:12px}
+.meter i{width:3px;border-radius:1px;background:var(--line)}
+.meter i:nth-child(1){height:5px}.meter i:nth-child(2){height:7px}.meter i:nth-child(3){height:9.5px}.meter i:nth-child(4){height:12px}
+.meter i.on{background:var(--g)}
+.cards{display:flex;flex-direction:column;gap:8px;min-height:40px}
+.empty{border:1.5px dashed var(--line);border-radius:10px;padding:18px 12px;text-align:center;color:var(--mut);font-size:12.5px}
+
+.card{position:relative;background:var(--panel);border-radius:10px;box-shadow:var(--shadow);padding:11px 10px 11px 12px;display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;transition:box-shadow .15s,transform .15s var(--ease),opacity .2s}
+.card::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--g);opacity:.9}
+.card:hover{box-shadow:var(--shadow-up)}
+.card[draggable=true]{cursor:grab}
+.card.dragging{opacity:.4}
+.card.verif{box-shadow:0 0 0 1.5px var(--amber-line)}
+.chk{width:20px;height:20px;margin-top:1px;border-radius:50%;border:1.6px solid var(--g);background:transparent;padding:0;display:grid;place-items:center;transition:background-color .15s,transform .12s}
+.chk:hover{background:var(--gs)}
+.chk:active{transform:scale(.88)}
+.chk svg{width:12px;height:12px;stroke:#fff;stroke-width:2.6;fill:none;stroke-dasharray:16;stroke-dashoffset:16;transition:stroke-dashoffset .22s var(--ease)}
+.card.leaving .chk{background:var(--g)}
+.card.leaving .chk svg{stroke-dashoffset:0}
+.card.leaving{animation:out .3s var(--ease) .25s forwards}
+@keyframes out{to{opacity:0;transform:scale(.97)}}
+.card.enter{animation:in .3s var(--ease)}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+.cbody{min-width:0;display:grid;gap:6px}
+.txt{outline:none;overflow-wrap:anywhere;border-radius:4px;cursor:text;line-height:1.4}
+.txt:focus{box-shadow:0 0 0 3px var(--blue-soft)}
+.nota{margin-top:6px;font-size:12.5px;line-height:1.4;color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.nota.open{-webkit-line-clamp:unset;display:block}
+.nota b{font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums}
+.nota + .nota{border-top:1px dashed var(--line);padding-top:6px}
+.cmeta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mut)}
+.proj{display:inline-flex;align-items:center;gap:5px}
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 8px;font-weight:600;font-size:11.5px;background:var(--amber-soft);color:var(--amber)}
+.iact{border:0;background:transparent;padding:3px;border-radius:6px;color:var(--mut);display:inline-grid;place-items:center}
+.iact:hover{background:var(--hover);color:var(--ink)}
+.iact svg{width:14px;height:14px}
+.iact.del:hover{color:var(--critic)}
+.cmeta .acts{margin-left:auto;display:flex;gap:1px;opacity:0;transition:opacity .12s}
+.card:hover .acts,.card:focus-within .acts{opacity:1}
+.when{border:0;background:transparent;padding:0;font-size:12px;color:var(--ink-2);display:inline-flex;align-items:center;gap:4px}
+.when svg{width:12px;height:12px}
+/* bara de timp rămas până la termen (o săptămână = plină) */
+.cool{display:grid;gap:4px}
+.cool .bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.cool .bar i{display:block;height:100%;border-radius:2px;background:var(--cb,var(--mediu));transition:width .4s var(--ease)}
+.cool .lbl{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut)}
+.cool.soon{--cb:var(--mare)}
+.cool.soon .lbl b{color:var(--mare)}
+.cool.late{--cb:var(--critic)}
+.cool.late .lbl b{color:var(--critic)}
+.cool .lbl b{font-weight:600;color:var(--ink-2)}
+.pick{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:40px;bottom:0}
+
+/* meniul de gravitate */
+.menu{position:fixed;z-index:20;background:var(--panel);border-radius:12px;box-shadow:var(--shadow-up);padding:6px;width:236px;animation:pop .14s var(--ease)}
+@keyframes pop{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.menu button{width:100%;border:0;background:transparent;border-radius:8px;padding:8px 10px;display:grid;grid-template-columns:18px 1fr;gap:2px 10px;text-align:left;align-items:center}
+.menu button:hover,.menu button[aria-current=true]{background:var(--hover)}
+.menu b{font-weight:600;color:var(--g);font-size:13.5px}
+.menu small{grid-column:2;color:var(--mut);font-size:12px}
+
+/* făcute */
+.done-list{max-width:760px}
+.day{margin-top:22px}
+.day h2{font-size:13px;font-weight:600;color:var(--ink-2);margin:0 0 6px;padding:0 4px}
+.drow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 6px;border-radius:8px}
+.drow + .drow{box-shadow:0 -1px 0 var(--line)}
+.drow .ok{width:20px;height:20px;border-radius:50%;background:var(--mut);display:grid;place-items:center}
+.drow .ok svg{width:12px;height:12px;stroke:var(--bg);stroke-width:2.6;fill:none}
+.drow .t{color:var(--ink-2);text-decoration:line-through;text-decoration-color:var(--mut);overflow-wrap:anywhere}
+.drow .btn{padding:4px 10px;font-size:12px;font-weight:500}
+.blank{padding:64px 0;text-align:center;color:var(--mut)}
+.blank strong{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+.err{padding:14px 16px;border-radius:12px;background:var(--critic-soft);color:var(--critic);font-size:14px}
+
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:10px;font-size:14px;display:flex;gap:14px;align-items:center;transition:opacity .2s,transform .2s var(--ease);pointer-events:none;z-index:30}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{border:0;background:transparent;color:var(--blue);font-weight:600;padding:4px 6px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .toast button{color:#2563EB}}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+@media (max-width:1100px){ .board{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:640px){
+  .page{padding:18px max(16px,env(safe-area-inset-right,0px)) 96px max(16px,env(safe-area-inset-left,0px))}
+  .top{margin-bottom:14px}
+  h1{font-size:22px}
+  .add{flex-wrap:wrap;padding:6px 6px 6px 14px}
+  .add input{flex-basis:100%}
+  .gpick{width:100%;justify-content:space-between}
+  .gpick button{flex:1;justify-content:center;padding:6px 4px}
+  .filters{flex-wrap:nowrap;overflow-x:auto;margin:14px -16px;padding:0 16px 2px;scrollbar-width:none}
+  .filters::-webkit-scrollbar{display:none}
+  .filters button{flex:none}
+  .board{grid-template-columns:minmax(0,1fr);gap:10px}
+  .col{min-height:0}
+  .chead p{display:none}
+  .cmeta .acts{opacity:1}
+  .card[draggable=true]{cursor:default}
+  .cgrid{grid-template-columns:minmax(0,1fr)}
+  .confirm h2 span{flex-basis:100%}
+  .desk{display:none}
+}
+@media (min-width:641px){ .tel{display:none} }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <div class="brand">
+      <img src="icon-192.png" alt="">
+      <div><h1>Taskuri</h1><div class="date" id="date"></div></div>
+    </div>
+    <div class="seg" role="group" aria-label="Vedere">
+      <button id="vTabla" aria-pressed="true">Tablă <span class="n mono" id="nOpen"></span></button>
+      <button id="vFacute" aria-pressed="false">Făcute</button>
+    </div>
+  </header>
+
+  <form class="add" id="add" autocomplete="off">
+    <input id="q" placeholder="Task nou… (Enter)" aria-label="Task nou">
+    <div class="gpick" id="gpick" role="group" aria-label="Gravitate"></div>
+  </form>
+  <div class="hint" id="hint"></div>
+
+  <nav class="filters" id="filters" aria-label="Proiecte"></nav>
+
+  <section class="confirm" id="confirm" hidden>
+    <h2>De confirmat <span>Claude zice că sunt gata. Verifici tu, apoi confirmi.</span></h2>
+    <div class="cgrid" id="cgrid"></div>
+  </section>
+
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast" role="status"><span id="toastTxt"></span><button id="undo">Anulează</button></div>
+
+<script>
+// Taskuri pe telefon: aceeași tablă, dar datele vin din repo-ul privat de pe GitHub (Taskuri.md), nu de la serverul de pe PC.
+// Port fidel al lui store.py (parse_line / fmt_line / add / update / delete). Cheia GitHub stă doar în localStorage-ul telefonului.
+const GH = {
+  repo: localStorage.getItem("gh-repo") || "timofieduard/taskuri-date",
+  token: localStorage.getItem("gh-token") || "",
+  file: "Taskuri.md", sha: null, etag: null, raw: null,
+};
+const HEADER = "# Taskuri\n\nUn rând = un task. `- [ ]` deschis, `- [x]` făcut. Opțional: #Proiect, @AAAA-LL-ZZ (termen), gravitatea !critic / !mare / !mic (fără = mediu).\n\n";
+const S_LINE = /^\s*[-*]\s*\[( |x|X)\]\s*(.+?)\s*$/, S_DONE = /\s*\(făcut(?:\s+([\d-]+(?:\s+[\d:]+)?))?\)\s*$/i;
+const S_VERIF = /\s*\(de confirmat\)\s*$/i, S_NOTA = /^\s+>\s?(.*?)\s*$/, S_GRAV = ["critic", "mare", "mediu", "mic"];
+const pad = n => String(n).padStart(2, "0");
+const sIso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const sNow = () => { const d = new Date(); return `${sIso(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const sNorm = s => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\p{L}\p{N}_\s]/gu, " ").split(/\s+/).filter(Boolean).join(" ");
+
+function sTermen(s){
+  if (s == null) return null;
+  s = String(s).trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  if (["", "fara", "-", "none"].includes(s)) return null;
+  const t = new Date(); t.setHours(12, 0, 0, 0);
+  const plus = n => { const d = new Date(t); d.setDate(d.getDate() + n); return sIso(d); };
+  if (s === "azi") return sIso(t);
+  if (s === "maine") return plus(1);
+  if (s === "poimaine") return plus(2);
+  const zile = ["luni", "marti", "miercuri", "joi", "vineri", "sambata", "duminica"];
+  if (zile.includes(s)){ const wd = (t.getDay() + 6) % 7; return plus(((zile.indexOf(s) - wd) % 7 + 7) % 7 || 7); }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})[./](\d{1,2})(?:[./](\d{4}))?$/);
+  if (m){
+    let d = new Date(+(m[3] || t.getFullYear()), +m[2]-1, +m[1], 12);
+    if (d.getDate() !== +m[1]) throw new Error("termen greșit: " + s);
+    if (!m[3] && d < t) d.setFullYear(d.getFullYear() + 1);
+    return sIso(d);
+  }
+  throw new Error("termen necunoscut: " + s);
+}
+function sParseLine(s){
+  const m = s.match(S_LINE); if (!m) return null;
+  const done = m[1].toLowerCase() === "x"; let rest = m[2], terminat = null;
+  const d = rest.match(S_DONE); if (d){ terminat = (d[1] || "").replace(" ", "T") || null; rest = rest.slice(0, d.index); }
+  const v = rest.match(S_VERIF); if (v) rest = rest.slice(0, v.index);
+  const words = []; let proiect = null, termen = null, grav = "mediu";
+  for (const w of rest.split(/\s+/).filter(Boolean)){
+    if (w.startsWith("#") && w.length > 1) proiect = w.slice(1);
+    else if (w.startsWith("@") && w.length > 1){ try { termen = sTermen(w.slice(1)); } catch { words.push(w); } }
+    else if (["!", "!!", "!!!"].includes(w)) grav = "critic";
+    else if (w.startsWith("!") && S_GRAV.includes(w.slice(1).toLowerCase())) grav = w.slice(1).toLowerCase();
+    else words.push(w);
+  }
+  return {text: words.join(" "), proiect, termen, gravitate: grav, urgent: grav === "critic", done, terminat: done ? terminat : null, verifica: !!v && !done};
+}
+function sFmtLine(t){
+  let s = `- [${t.done ? "x" : " "}] ${t.text}`;
+  if (t.proiect) s += ` #${t.proiect.replace(/ /g, "-")}`;
+  if (t.termen) s += ` @${t.termen}`;
+  if ((t.gravitate || "mediu") !== "mediu") s += ` !${t.gravitate}`;
+  if (t.verifica && !t.done) s += " (de confirmat)";
+  if (t.done) s += ` (făcut ${(t.terminat || "").replace("T", " ").slice(0, 16)})`.replace(" )", ")");
+  for (const n of t.note || []) s += "\n  > " + n.split(/\s+/).filter(Boolean).join(" ");
+  return s;
+}
+function sLoad(text){
+  const tasks = [];
+  for (const line of (text || "").split(/\r?\n/)){
+    const n = line.match(S_NOTA);
+    if (n && tasks.length){ if (n[1]) tasks[tasks.length-1].note.push(n[1]); continue; }
+    const t = sParseLine(line);
+    if (t && t.text){ t.note = []; t.id = tasks.length + 1; tasks.push(t); }
+  }
+  return tasks;
+}
+const sSave = tasks => HEADER + tasks.map(sFmtLine).join("\n") + "\n";
+const sGrav = (g, urgent) => { g = (g || "").trim().toLowerCase(); if (!g) return urgent ? "critic" : "mediu"; if (!S_GRAV.includes(g)) throw new Error("gravitate necunoscută: " + g); return g; };
+
+// --- GitHub ---
+const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g, "")), c => c.charCodeAt(0)));
+const b64enc = s => { const b = new TextEncoder().encode(s); let r = ""; for (let i = 0; i < b.length; i += 0x8000) r += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(r); };
+const ghUrl = () => `https://api.github.com/repos/${GH.repo}/contents/${GH.file}`;
+const ghHead = () => ({Authorization: "Bearer " + GH.token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"});
+class AuthErr extends Error {}
+async function ghGet(fresh){
+  const h = ghHead(); if (!fresh && GH.etag) h["If-None-Match"] = GH.etag;
+  const r = await fetch(ghUrl() + "?t=" + Date.now(), {headers: h, cache: "no-store"});
+  if (r.status === 304) return GH.raw;
+  if (r.status === 401 || r.status === 403 || r.status === 404) throw new AuthErr("cheie GitHub greșită sau fără acces (" + r.status + ")");
+  if (!r.ok) throw new Error("GitHub " + r.status);
+  const j = await r.json();
+  GH.sha = j.sha; GH.etag = r.headers.get("ETag"); GH.raw = b64dec(j.content);
+  return GH.raw;
+}
+async function ghPut(text, msg){
+  const r = await fetch(ghUrl(), {method: "PUT", headers: ghHead(), body: JSON.stringify({message: msg, content: b64enc(text), sha: GH.sha})});
+  if (r.status === 409 || r.status === 422) return false;  // s-a schimbat între timp: reîncercăm pe varianta nouă
+  if (!r.ok) throw new Error("GitHub " + r.status);
+  const j = await r.json(); GH.sha = j.content.sha; GH.raw = text; GH.etag = null;
+  return true;
+}
+// id = poziția din fișier; dacă fișierul s-a mutat între timp (PC-ul a adăugat ceva), găsim taskul după text
+let lastSeen = [];
+function findTask(tasks, id){
+  const old = lastSeen.find(t => t.id === id), byId = tasks.find(t => t.id === id);
+  if (!old || (byId && byId.text === old.text)) return byId;
+  return tasks.find(t => t.text === old.text && t.done === old.done) || tasks.find(t => t.text === old.text);
+}
+async function mutate(op, msg){
+  for (let i = 0; i < 4; i++){
+    const tasks = sLoad(await ghGet(true));
+    const res = op(tasks);
+    tasks.forEach((t, k) => t.id = k + 1);
+    if (await ghPut(sSave(tasks), msg)){ lastSeen = tasks; return res; }
+  }
+  throw new Error("lista s-a schimbat de prea multe ori, mai încearcă");
+}
+
+async function api(method, path = "", body){
+  if (!GH.token) throw new AuthErr("lipsește cheia");
+  const id = path ? +path.slice(1) : null;
+  if (method === "GET"){ const t = sLoad(await ghGet(false)); lastSeen = t; return t; }
+  if (method === "POST") return mutate(tasks => {
+    const text = (body.text || "").trim(); if (!text) throw new Error("textul e gol");
+    const ex = tasks.find(x => !x.done && sNorm(x.text) === sNorm(text)); if (ex) return Object.assign({}, ex, {exista: true});
+    const g = sGrav(body.gravitate, body.urgent);
+    const t = {text, proiect: (body.proiect || "").trim().replace(/ /g, "-") || null, termen: sTermen(body.termen), gravitate: g, urgent: g === "critic", done: false, terminat: null, verifica: false, note: []};
+    tasks.push(t); t.id = tasks.length; return t;
+  }, "Telefon: " + (body.text || "").slice(0, 60));
+  if (method === "PATCH") return mutate(tasks => {
+    const t = findTask(tasks, id); if (!t) throw new Error("nu există");
+    const ch = Object.assign({}, body);
+    if (ch.text != null){ if (!ch.text.trim()) throw new Error("textul e gol"); t.text = ch.text.trim(); }
+    if ("proiect" in ch) t.proiect = (ch.proiect || "").trim().replace(/ /g, "-") || null;
+    if ("termen" in ch) t.termen = sTermen(ch.termen);
+    if ("urgent" in ch && !("gravitate" in ch)) ch.gravitate = ch.urgent ? "critic" : "mediu";
+    if ("gravitate" in ch){ t.gravitate = sGrav(ch.gravitate); t.urgent = t.gravitate === "critic"; }
+    if ("done" in ch){ t.done = !!ch.done; t.terminat = t.done ? sNow() : null; t.verifica = false; }
+    if ("verifica" in ch) t.verifica = !!ch.verifica && !t.done;
+    return t;
+  }, "Telefon: modificat " + ((lastSeen.find(t => t.id === id) || {}).text || "").slice(0, 50));
+  if (method === "DELETE") return mutate(tasks => {
+    const t = findTask(tasks, id); if (!t) throw new Error("nu există");
+    tasks.splice(tasks.indexOf(t), 1); return null;
+  }, "Telefon: șters " + ((lastSeen.find(t => t.id === id) || {}).text || "").slice(0, 50));
+  throw new Error("operație necunoscută");
+}
+
+// ecranul de pornire: o singură dată, pui cheia GitHub
+function setupScreen(msg){
+  $("#main").innerHTML = `<div class="err" style="max-width:420px;margin:24px auto;text-align:left;line-height:1.5">
+    <b>Conectează lista</b><br>${msg ? `<span style="color:var(--red,#c33)">${msg}</span><br>` : ""}
+    Lipește cheia GitHub (fine-grained, doar repo-ul <code>${GH.repo}</code>, Contents: Read and write). Rămâne doar pe telefonul ăsta.<br><br>
+    <input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off" style="width:100%;padding:12px;font:inherit;border:1px solid #ccc;border-radius:10px;box-sizing:border-box"><br><br>
+    <button id="ghSave" style="width:100%;padding:12px;font:inherit;font-weight:600;border:0;border-radius:10px;background:#111;color:#fff">Conectează</button></div>`;
+  $("#ghSave").onclick = () => { const v = $("#ghTok").value.trim(); if (!v) return; localStorage.setItem("gh-token", v); GH.token = v; load(); };
+}
+
+</script>
+<script>
+const $ = s => document.querySelector(s);
+const LUNI = ["ian","feb","mar","apr","mai","iun","iul","aug","sep","oct","nov","dec"];
+const ZILE = ["duminică","luni","marți","miercuri","joi","vineri","sâmbătă"];
+const iso = d => d.toLocaleDateString("sv-SE");
+const today = () => iso(new Date());
+const plus = n => { const d = new Date(); d.setDate(d.getDate()+n); return iso(d); };
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+const GRAV = [
+  {id:"critic", nume:"Critic", desc:"Arde: bani sau clienți blocați, azi"},
+  {id:"mare",   nume:"Mare",   desc:"Săptămâna asta, blochează altceva"},
+  {id:"mediu",  nume:"Mediu",  desc:"De făcut, fără grabă mare"},
+  {id:"mic",    nume:"Mic",    desc:"Când ai timp"},
+];
+const LEVEL = {critic:4, mare:3, mediu:2, mic:1};
+const meter = g => `<span class="meter" aria-hidden="true">${[1,2,3,4].map(i => `<i class="${i <= LEVEL[g] ? "on" : ""}"></i>`).join("")}</span>`;
+
+// culorile proiectelor: în ordine alfabetică, fără roșu, portocaliu, albastru și gri (sunt ale gravității)
+const COLORS = ["#12A594","#8E4EC6","#D6409F","#46A758","#0E7490","#AD7F58","#6E56CF","#A16207"];
+const projects = () => [...new Set(tasks.map(t => t.proiect).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ro"));
+const projColor = p => { const all = projects(), i = all.indexOf(p); return COLORS[(i < 0 ? all.length : i) % COLORS.length]; };
+
+const CHECK = '<svg viewBox="0 0 12 12"><path d="M2.5 6.3l2.3 2.2 4.7-4.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CAL = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke-linecap="round"/></svg>';
+const TRASH = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>';
+
+let tasks = [], view = "tabla", proiect = null, gNew = "mediu", busy = 0, loaded = false;
+try { const s = JSON.parse(localStorage.getItem("taskuri-tabla")); if (s){ view = s.view || view; proiect = s.proiect ?? null; } } catch {}
+const keep = () => { try { localStorage.setItem("taskuri-tabla", JSON.stringify({view, proiect})); } catch {} };
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+async function load(){
+  try { tasks = await api("GET"); loaded = true; render(); }
+  catch(e) { if (e instanceof AuthErr) setupScreen(GH.token ? e.message : ""); else if (!loaded) $("#main").innerHTML = '<div class="err">Nu ajung la GitHub. Verifică internetul.</div>'; }
+}
+async function patch(id, ch, delay = 0){
+  try { await api("PATCH", "/"+id, ch); } catch(e){ toast("N-a mers: " + e.message); }
+  setTimeout(load, delay);
+}
+
+function fmtDate(s){
+  if (s === today()) return "Azi";
+  if (s === plus(1)) return "Mâine";
+  if (s === plus(-1)) return "Ieri";
+  const d = new Date(s+"T12:00"), diff = Math.round((d - new Date(today()+"T12:00"))/864e5);
+  if (diff > 1 && diff < 7) return cap(ZILE[d.getDay()]);
+  return `${d.getDate()} ${LUNI[d.getMonth()]}` + (d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : "");
+}
+
+// bara de timp: plină la 7 zile sau mai mult rămase, goală la sfârșitul zilei termenului
+function cooldown(termen){
+  const end = new Date(termen+"T23:59:59"), ms = end - Date.now(), H = 36e5;
+  const box = el("div", "cool"), bar = el("div", "bar"), fill = el("i"), lbl = el("div", "lbl");
+  let left;
+  if (ms < 0){
+    const zile = Math.max(1, Math.round((new Date(today()+"T12:00") - new Date(termen+"T12:00"))/864e5));
+    box.classList.add("late"); fill.style.width = "100%";
+    left = zile === 1 ? "Întârziat o zi" : `Întârziat ${zile} zile`;
+  } else {
+    fill.style.width = Math.max(4, Math.min(100, ms / (7*24*H) * 100)) + "%";
+    if (ms < 24*H) box.classList.add("soon");
+    const ore = Math.floor(ms/H), zile = Math.floor(ms/(24*H));
+    left = ms < 24*H ? (ore < 1 ? "sub o oră" : ore === 1 ? "o oră rămasă" : `${ore} ore rămase`) : zile === 1 ? "o zi rămasă" : `${zile} zile rămase`;
+  }
+  bar.append(fill); lbl.append(el("span", "", fmtDate(termen)), el("b", "mono", left));
+  box.append(bar, lbl); return box;
+}
+
+function dateBtn(t, pick){
+  const b = el("button", "iact"); b.type = "button"; b.innerHTML = CAL;
+  b.title = t.termen ? "Schimbă termenul" : "Pune termen"; b.setAttribute("aria-label", b.title);
+  b.onclick = () => { try { pick.showPicker(); } catch { pick.click(); } };
+  return b;
+}
+
+function card(t){
+  const c = el("article", `card g-${t.gravitate}` + (t.verifica ? " verif" : ""));
+  c.dataset.id = t.id;
+  c.draggable = matchMedia("(min-width:641px)").matches;
+  c.ondragstart = e => { e.dataTransfer.setData("text/plain", String(t.id)); e.dataTransfer.effectAllowed = "move"; c.classList.add("dragging"); busy++; };
+  c.ondragend = () => { c.classList.remove("dragging"); busy = Math.max(0, busy-1); };
+
+  const chk = el("button", "chk"); chk.innerHTML = CHECK; chk.type = "button";
+  chk.setAttribute("aria-label", "Bifează: e gata"); chk.title = "Bifează";
+  chk.onclick = () => finish(t, c);
+
+  const body = el("div", "cbody");
+  const txt = el("div", "txt", t.text);
+  txt.contentEditable = "plaintext-only"; txt.spellcheck = false;
+  txt.onfocus = () => { busy++; c.draggable = false; };
+  txt.onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); txt.blur(); } if (e.key === "Escape"){ txt.textContent = t.text; txt.blur(); } };
+  txt.onblur = () => { busy = Math.max(0, busy-1); const v = txt.textContent.trim(); if (v && v !== t.text) patch(t.id, {text: v}); else { txt.textContent = t.text; render(); } };
+
+  const meta = el("div", "cmeta");
+  if (t.verifica) meta.append(el("span", "tag", "De confirmat"));
+  if (t.proiect && proiect !== t.proiect){
+    const p = el("span", "proj"); p.innerHTML = `<span class="pdot" style="background:${projColor(t.proiect)}"></span>`; p.append(t.proiect); meta.append(p);
+  }
+  const pick = el("input", "pick"); pick.type = "date"; pick.tabIndex = -1; pick.value = t.termen || "";
+  pick.onchange = () => patch(t.id, {termen: pick.value});
+
+  const acts = el("div", "acts");
+  const g = el("button", "iact"); g.type = "button"; g.innerHTML = meter(t.gravitate);
+  g.title = "Schimbă gravitatea"; g.setAttribute("aria-label", "Gravitate: " + t.gravitate + ". Schimbă");
+  g.onclick = e => { e.stopPropagation(); openMenu(g, t); };
+  const d = el("button", "iact del"); d.type = "button"; d.innerHTML = TRASH; d.title = "Șterge"; d.setAttribute("aria-label", "Șterge");
+  d.onclick = () => remove(t);
+  acts.append(g, dateBtn(t, pick), d);
+  meta.append(acts);
+
+  body.append(txt);
+  // notițele „unde am rămas” scrise de Claude (t.py nota): ultima pe card, toate la click
+  const note = t.note || [];
+  if (note.length){
+    const show = n => { const m = /^(\d{4})-(\d{2})-(\d{2}):\s*(.*)$/.exec(n), x = el("div", "nota");
+      if (m){ x.append(el("b", "", `${+m[3]}.${+m[2]} · `), m[4]); } else x.append(n); return x; };
+    const last = show(note[note.length-1]);
+    last.title = note.length > 1 ? `Unde am rămas · ${note.length} notițe, click pentru toate` : "Unde am rămas";
+    // cât e deschisă, reîmprospătarea de la 4 s nu redesenează cardul
+    let held = false;
+    const release = () => { if (held){ held = false; busy = Math.max(0, busy-1); } };
+    last.onclick = () => {
+      if (last.classList.contains("open")){ release(); render(); return; }
+      held = true; busy++; last.classList.add("open");
+      note.slice(0, -1).reverse().forEach(n => { const y = show(n); y.classList.add("open"); last.after(y); });
+      setTimeout(release, 30000);
+    };
+    body.append(last);
+  }
+  body.append(meta);
+  if (t.termen) body.append(cooldown(t.termen));
+  c.append(chk, body, pick);
+  return c;
+}
+
+// meniul de gravitate (pe telefon nu se poate trage cardul)
+let menuEl = null;
+function closeMenu(){ if (menuEl){ menuEl.remove(); menuEl = null; busy = Math.max(0, busy-1); } }
+function openMenu(anchor, t){
+  closeMenu(); busy++;
+  const m = el("div", "menu"); m.setAttribute("role", "menu");
+  GRAV.forEach(g => {
+    const b = el("button", "g-" + g.id); b.type = "button"; b.setAttribute("role", "menuitem");
+    b.setAttribute("aria-current", String(g.id === t.gravitate));
+    b.innerHTML = meter(g.id); b.append(el("b", "", g.nume), el("small", "", g.desc));
+    b.onclick = () => { closeMenu(); if (g.id !== t.gravitate) patch(t.id, {gravitate: g.id}); };
+    m.append(b);
+  });
+  document.body.append(m); menuEl = m;
+  const r = anchor.getBoundingClientRect(), w = 236, h = m.offsetHeight;
+  m.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.right - w)) + "px";
+  m.style.top = (r.bottom + 6 + h > innerHeight ? Math.max(12, r.top - h - 6) : r.bottom + 6) + "px";
+  m.querySelector("[aria-current=true]").focus();
+}
+document.addEventListener("click", e => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); });
+addEventListener("scroll", closeMenu, {passive:true});
+
+const sortOpen = (a,b) => {
+  const A = today(), la = a.termen && a.termen < A, lb = b.termen && b.termen < A;
+  return (lb - la) || (a.termen||"9").localeCompare(b.termen||"9") || a.id - b.id;
+};
+
+function column(g, items){
+  const col = el("section", `col g-${g.id}`); col.dataset.g = g.id;
+  const h = el("div", "chead");
+  h.innerHTML = meter(g.id);
+  h.append(el("h2", "", g.nume), el("span", "n mono", items.length || ""), el("p", "", g.desc));
+  const list = el("div", "cards");
+  if (!items.length){
+    list.append(el("div", "empty", g.id === "critic" ? "Nimic critic. Bine." : "Nimic aici"));
+  } else items.forEach(t => list.append(card(t)));
+  col.ondragover = e => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; col.classList.add("over"); };
+  col.ondragleave = e => { if (!col.contains(e.relatedTarget)) col.classList.remove("over"); };
+  col.ondrop = e => {
+    e.preventDefault(); col.classList.remove("over"); busy = 0;
+    const id = +e.dataTransfer.getData("text/plain"), t = tasks.find(x => x.id === id);
+    if (t && t.gravitate !== g.id){ t.gravitate = g.id; render(); patch(id, {gravitate: g.id}); }
+  };
+  col.append(h, list);
+  return col;
+}
+
+function renderFilters(){
+  const open = tasks.filter(t => !t.done), f = $("#filters"); f.innerHTML = "";
+  const b = (label, val, n, color) => {
+    const x = el("button"); x.type = "button"; x.setAttribute("aria-pressed", String(proiect === val));
+    if (color) x.innerHTML = `<span class="pdot" style="background:${color}"></span>`;
+    x.append(label); if (n) x.append(el("span", "n mono", n));
+    x.onclick = () => { proiect = val; keep(); render(); }; f.append(x);
+  };
+  b("Toate", null, open.length);
+  projects().forEach(p => { const n = open.filter(t => t.proiect === p).length; if (n || proiect === p) b(p, p, n, projColor(p)); });
+}
+
+function renderConfirm(){
+  const items = tasks.filter(t => !t.done && t.verifica && (!proiect || t.proiect === proiect));
+  $("#confirm").hidden = view !== "tabla" || !items.length;
+  const g = $("#cgrid"); g.innerHTML = "";
+  items.forEach(t => {
+    const c = el("div", "ccard"), row = el("div", "row");
+    c.append(el("div", "t", t.text));
+    if (t.proiect){ const p = el("span", "proj"); p.style.cssText = "font-size:12px;color:var(--mut);margin-right:auto"; p.innerHTML = `<span class="pdot" style="background:${projColor(t.proiect)}"></span>`; p.append(t.proiect); row.append(p); }
+    else row.append(el("span", "", "")).style.marginRight = "auto";
+    const ok = el("button", "btn ok", "E gata"); ok.type = "button"; ok.onclick = async () => { await patch(t.id, {done: true}); toast("Bifat", () => patch(t.id, {done: false, verifica: true})); };
+    const no = el("button", "btn no", "Nu e gata"); no.type = "button"; no.onclick = () => patch(t.id, {verifica: false});
+    row.append(no, ok); c.append(row); g.append(c);
+  });
+}
+
+function renderDone(){
+  const main = $("#main"); main.innerHTML = "";
+  const done = tasks.filter(t => t.done && (!proiect || t.proiect === proiect)).sort((x,y) => (y.terminat||"").localeCompare(x.terminat||""));
+  if (!done.length){ const e = el("div", "blank"); e.append(el("strong", "", "Nimic bifat încă"), "Ce bifezi apare aici, pe zile."); main.append(e); return; }
+  const wrap = el("div", "done-list"), byDay = {};
+  done.slice(0, 150).forEach(t => (byDay[(t.terminat||"").slice(0,10)] ||= []).push(t));
+  Object.keys(byDay).sort().reverse().forEach(k => {
+    const s = el("section", "day"); s.append(el("h2", "", k ? fmtDate(k) : "Fără dată"));
+    byDay[k].forEach(t => {
+      const r = el("div", "drow"), ok = el("span", "ok"); ok.innerHTML = CHECK;
+      const b = el("button", "btn no", "Redeschide"); b.type = "button"; b.onclick = () => patch(t.id, {done: false});
+      const tx = el("div"); tx.append(el("div", "t", t.text));
+      if (t.proiect){ const p = el("div", "proj"); p.style.cssText = "font-size:12px;color:var(--mut);margin-top:2px"; p.innerHTML = `<span class="pdot" style="background:${projColor(t.proiect)}"></span>`; p.append(t.proiect); tx.append(p); }
+      r.append(ok, tx, b); s.append(r);
+    });
+    wrap.append(s);
+  });
+  main.append(wrap);
+}
+
+function render(){
+  const d = new Date(), open = tasks.filter(t => !t.done);
+  const late = open.filter(t => t.termen && t.termen < today()).length;
+  $("#date").textContent = `${cap(ZILE[d.getDay()])}, ${d.getDate()} ${LUNI[d.getMonth()]} · ${open.length} deschise` + (late ? ` · ${late} întârziate` : "");
+  $("#nOpen").textContent = open.length || "";
+  $("#vTabla").setAttribute("aria-pressed", String(view === "tabla"));
+  $("#vFacute").setAttribute("aria-pressed", String(view === "facute"));
+  $("#add").hidden = $("#hint").hidden = view !== "tabla";
+  if (proiect && !projects().includes(proiect)) proiect = null;
+  renderFilters(); renderConfirm(); renderPick();
+  if (view === "facute") return renderDone();
+  const vis = open.filter(t => !t.verifica && (!proiect || t.proiect === proiect)).sort(sortOpen);
+  const board = el("div", "board");
+  GRAV.forEach(g => board.append(column(g, vis.filter(t => t.gravitate === g.id))));
+  $("#main").replaceChildren(board);
+}
+
+$("#vTabla").onclick = () => { view = "tabla"; keep(); render(); };
+$("#vFacute").onclick = () => { view = "facute"; keep(); render(); };
+
+// toast cu „Anulează”
+let toastTimer;
+function toast(text, undo){
+  $("#toastTxt").textContent = text; $("#undo").hidden = !undo;
+  $("#undo").onclick = () => { undo && undo(); $("#toast").classList.remove("show"); };
+  $("#toast").classList.add("show"); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("#toast").classList.remove("show"), 4000);
+}
+async function finish(t, c){
+  c.classList.add("leaving"); busy++;
+  setTimeout(() => { busy = Math.max(0, busy-1); }, 600);
+  await patch(t.id, {done: true}, 560);
+  toast("Bifat", () => patch(t.id, {done: false, verifica: !!t.verifica}));
+}
+async function remove(t){
+  try { await api("DELETE", "/"+t.id); } catch(e){ return toast("N-a mers: " + e.message); }
+  load();
+  toast("Șters", async () => { await api("POST", "", {text: t.text, proiect: t.proiect, termen: t.termen, gravitate: t.gravitate}); load(); });
+}
+
+// adăugare: „#proiect”, termenul (azi, mâine, vineri, 3.11) și „!critic / !mare / !mic” se scot din text
+const DATE_RE = /^(azi|m[aâ]ine|poim[aâ]ine|luni|mar[tț]i|miercuri|joi|vineri|s[aâ]mb[aă]t[aă]|duminic[aă]|\d{1,2}[./]\d{1,2}(?:[./]\d{4})?)$/i;
+function parseInput(s){
+  const out = {text: [], proiect: null, termen: null, gravitate: null};
+  for (const w of s.trim().split(/\s+/)){
+    const g = w.toLowerCase().replace(/^!/, "");
+    if (/^#\S+/.test(w)) out.proiect = w.slice(1);
+    else if (w.startsWith("!") && (g === "" || g === "!" || LEVEL[g])) out.gravitate = LEVEL[g] ? g : "critic";
+    else if (DATE_RE.test(w) && !out.termen) out.termen = w;
+    else if (w) out.text.push(w);
+  }
+  out.text = out.text.join(" ");
+  return out;
+}
+function renderPick(){
+  const box = $("#gpick"); box.innerHTML = "";
+  GRAV.forEach(g => {
+    const b = el("button", "g-" + g.id); b.type = "button"; b.setAttribute("aria-pressed", String(gNew === g.id)); b.title = g.desc;
+    b.innerHTML = '<span class="dot"></span>'; b.append(g.nume);
+    b.onclick = () => { gNew = g.id; renderPick(); showHint(); $("#q").focus(); };
+    box.append(b);
+  });
+}
+function showHint(){
+  const v = $("#q").value, p = parseInput(v), box = $("#hint"); box.innerHTML = "";
+  if (!v.trim()){
+    box.innerHTML = '<span>Scrie liber: <b>Sun curierul mâine #NEVYK !critic</b></span><span class="desk">Tragi un card în altă coloană ca să-i schimbi gravitatea.</span><span class="tel">Atingi bara de gravitate de pe card ca să-l muți.</span>';
+    return;
+  }
+  const proj = p.proiect || proiect;
+  if (proj){ const s = el("span", "chip"); s.innerHTML = `<span class="pdot" style="background:${projColor(proj)}"></span>`; s.append(proj); box.append(s); }
+  if (p.termen) box.append(el("span", "chip mono", p.termen));
+  if (p.gravitate){ const s = el("span", "chip g-" + p.gravitate); s.style.color = "var(--g)"; s.textContent = GRAV.find(g => g.id === p.gravitate).nume; box.append(s); }
+}
+$("#q").oninput = showHint;
+$("#add").onsubmit = async e => {
+  e.preventDefault();
+  const p = parseInput($("#q").value);
+  if (!p.text) return;
+  try {
+    const t = await api("POST", "", {text: p.text, proiect: p.proiect || proiect, termen: p.termen, gravitate: p.gravitate || gNew});
+    $("#q").value = ""; showHint();
+    await load();
+    const c = document.querySelector(`.card[data-id="${t.id}"]`); if (c) c.classList.add("enter");
+    if (t.exista) toast("Există deja");
+  } catch(err){ toast("N-a mers: " + err.message); }
+};
+
+// N = task nou, Esc = închide meniul / ieși din câmp
+document.addEventListener("keydown", e => {
+  const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
+  if (!typing && (e.key === "n" || e.key === "N") && !e.metaKey && !e.ctrlKey){ e.preventDefault(); $("#q").focus(); }
+  if (e.key === "Escape"){ closeMenu(); if (document.activeElement === $("#q")) $("#q").blur(); }
+});
+
+showHint(); load();
+// Claude adaugă din linia de comandă: tabla se reîncarcă singură (nu în timp ce tragi, scrii sau ai meniul deschis)
+setInterval(() => { if (!busy && !document.hidden && document.activeElement !== $("#q")) load(); }, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !busy) load(); });
+</script>
+</body>
+</html>
