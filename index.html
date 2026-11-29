@@ -396,8 +396,8 @@ async function api(method, path = "", body){
 
 // ecranul de pornire: o singură dată, pui cheia GitHub
 function setupScreen(msg){
-  $("#main").innerHTML = `<div class="err" style="max-width:420px;margin:24px auto;text-align:left;line-height:1.5">
-    <b>Conectează lista</b><br>${msg ? `<span style="color:var(--red,#c33)">${msg}</span><br>` : ""}
+  $("#main").innerHTML = `<div style="max-width:420px;margin:24px auto;padding:20px;background:#fff;border:1px solid #e5e5e5;border-radius:16px;line-height:1.5;color:#333">
+    <b style="font-size:18px;color:#111">Conectează lista</b><br>${msg ? `<span style="color:var(--red,#c33)">${msg}</span><br>` : ""}
     Lipește cheia GitHub (fine-grained, doar repo-ul <code>${GH.repo}</code>, Contents: Read and write). Rămâne doar pe telefonul ăsta.<br><br>
     <input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off" style="width:100%;padding:12px;font:inherit;border:1px solid #ccc;border-radius:10px;box-sizing:border-box"><br><br>
     <button id="ghSave" style="width:100%;padding:12px;font:inherit;font-weight:600;border:0;border-radius:10px;background:#111;color:#fff">Conectează</button></div>`;
