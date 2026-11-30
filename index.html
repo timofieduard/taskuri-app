@@ -252,6 +252,8 @@ h1{margin:0;font-size:24px;line-height:1.1;letter-spacing:-.02em;font-weight:700
 <script>
 // Taskuri pe telefon: aceeași tablă, dar datele vin din repo-ul privat de pe GitHub (Taskuri.md), nu de la serverul de pe PC.
 // Port fidel al lui store.py (parse_line / fmt_line / add / update / delete). Cheia GitHub stă doar în localStorage-ul telefonului.
+// link de conectare: ...#k=<cheie> → o salvează pe telefon și o scoate din bara de adrese (fragmentul nu ajunge la server)
+(() => { const m = location.hash.match(/[#&]k=([\w-]+)/); if (m){ localStorage.setItem("gh-token", m[1]); history.replaceState(null, "", location.pathname); } })();
 const GH = {
   repo: localStorage.getItem("gh-repo") || "timofieduard/taskuri-date",
   token: localStorage.getItem("gh-token") || "",
